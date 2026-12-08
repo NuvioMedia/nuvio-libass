@@ -1209,7 +1209,7 @@ private class AtlasGlThread(
       }
     }
     presentTimingEnabled = status >= 0
-    presentSource = AssFrameTimestamps.sourceLabel(status)
+    presentSource = runCatching { AssFrameTimestamps.sourceLabel(status) }.getOrDefault("off:$status")
   }
 
   private fun sizeChanged(width: Int, height: Int) {
