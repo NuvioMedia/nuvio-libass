@@ -12,8 +12,8 @@ project("asskt")
 
 # Fetching the fork release at configure time keeps per-ABI static archives out
 # of git; the pinned hash makes that network step reproducible.
-set(LIBASS_VERSION "0.17.5-laskco-2598476")
-set(LIBASS_SHA256 "13c6d8cfb8efae9f11fe31b866638bfee5a140f360f9ae05be4bdfe98c0507e8")
+set(LIBASS_VERSION "0.17.5-laskco-6dc26f5")
+set(LIBASS_SHA256 "d488abe0a48aa54912069327faaf0737601f4f9f431ea63985950c342330dcae")
 set(LIBASS_ZIP_URL "https://github.com/NuvioMedia/nuvio-libass/releases/download/libass-${LIBASS_VERSION}/libass-android-${LIBASS_VERSION}.zip")
 
 # Gradle passes one cache root so per-ABI CMake builds share the download.
