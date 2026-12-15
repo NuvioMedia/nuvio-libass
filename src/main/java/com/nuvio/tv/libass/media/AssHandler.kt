@@ -86,6 +86,8 @@ class AssHandler(
   /** The available ASS tracks in the current media. */
   private val availableTracks = mutableMapOf<String, AssTrack>()
 
+  private var externalTrack: AssTrack? = null
+
   /** Owns pre-track Java font buffers and the per-media native clear boundary. */
   internal val fontStore = AssFontStore()
 
@@ -198,10 +200,11 @@ class AssHandler(
   @Synchronized
   private fun resetMediaState(releaseNative: Boolean) {
     val oldRender = render
-    val oldTracks = availableTracks.values.toList()
+    val oldTracks = availableTracks.values.toList() + listOfNotNull(externalTrack)
 
     render = null
     track = null
+    externalTrack = null
     format = null
     availableTracks.clear()
     videoSize = Size.ZERO
@@ -228,6 +231,7 @@ class AssHandler(
     }
 
     format = getSelectedAssTrack(tracks)
+    if (externalTrack != null) return
     if (format == null) {
       Log.i("AssHandler", "subtitle track disabled")
       track = null
@@ -239,6 +243,7 @@ class AssHandler(
   }
 
   private fun updateTrack() {
+    if (externalTrack != null) return
     val track = availableTracks.firstNotNullOfOrNull {
       // When media without external subtitles, format id will not change.
       // When media with external subtitles, format will become like 1:1 .
@@ -351,7 +356,7 @@ class AssHandler(
    */
   @Synchronized
   fun addFont(name: String, data: ByteArray) {
-    fontStore.add(name, data, hasTracks()) { fontName, fontData ->
+    fontStore.add(name, data, hasTracks() || externalTrack != null) { fontName, fontData ->
       ass.addFont(fontName, fontData)
     }
   }
@@ -411,6 +416,38 @@ class AssHandler(
     if (previous != null && previous !== this.track) previous.release()
     return track
   }
+
+  @Synchronized
+  fun setExternalTrack(data: ByteArray): AssTrack {
+    Log.i("AssHandler", "setExternalTrack: bytes = ${data.size}")
+    createRenderIfNeeded()
+    fontStore.flush { name, fontData -> ass.addFont(name, fontData) }
+
+    val newTrack = ass.createTrack()
+    newTrack.readBuffer(data)
+    val previous = externalTrack
+    externalTrack = newTrack
+    track = newTrack
+    val render = requireNotNull(render)
+    applyRenderState(render)
+    render.setTrack(newTrack)
+
+    previous?.release()
+    return newTrack
+  }
+
+  @Synchronized
+  fun clearExternalTrack() {
+    val previous = externalTrack ?: return
+    Log.i("AssHandler", "clearExternalTrack")
+    externalTrack = null
+    track = null
+    render?.setTrack(null)
+    if (format != null && render != null) updateTrack()
+    previous.release()
+  }
+
+  fun hasExternalTrack(): Boolean = externalTrack != null
 
   /**
    * Ensures the ASS renderer is created if it does not already exist.
